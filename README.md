@@ -1,5 +1,7 @@
 # PatchBudget
 
+[![CI](https://github.com/sharatchandrasai999-sketch/patch-budget/actions/workflows/ci.yml/badge.svg)](https://github.com/sharatchandrasai999-sketch/patch-budget/actions/workflows/ci.yml)
+
 PatchBudget scans a repo against the live NIST vulnerability feed, keeps only the vulnerabilities your code actually reaches, and drafts the fix with its cost. A CVE match alone is a candidate. The AST scan proves whether the vulnerable code is called. If it is not called, the finding is filtered out as a false positive, and the fix draft says so.
 
 ## 30-second quickstart
