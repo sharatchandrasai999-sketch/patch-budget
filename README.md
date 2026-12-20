@@ -1,8 +1,33 @@
-# PatchBudget
+# 🛡️ PatchBudget: fix the vulnerabilities your code actually reaches
 
-[![CI](https://github.com/sharatchandrasai999-sketch/patch-budget/actions/workflows/ci.yml/badge.svg)](https://github.com/sharatchandrasai999-sketch/patch-budget/actions/workflows/ci.yml)
+[![CI](https://github.com/sharatchandrasai999-sketch/patch-budget/actions/workflows/ci.yml/badge.svg)](https://github.com/sharatchandrasai999-sketch/patch-budget/actions/workflows/ci.yml) ![Python](https://img.shields.io/badge/python-3.11%2B-blue) ![FastAPI](https://img.shields.io/badge/FastAPI-API-009688) ![React](https://img.shields.io/badge/React%20%2B%20TS-dashboard-61dafb) ![Live data](https://img.shields.io/badge/data-NVD%20%7C%20OSV-informational) ![License](https://img.shields.io/github/license/sharatchandrasai999-sketch/patch-budget)
 
-PatchBudget scans a repo against the live NIST vulnerability feed, keeps only the vulnerabilities your code actually reaches, and drafts the fix with its cost. A CVE match alone is a candidate. The AST scan proves whether the vulnerable code is called. If it is not called, the finding is filtered out as a false positive, and the fix draft says so.
+**The scanner says 17 vulnerabilities. Which ones can an attacker actually reach, and what does the fix cost?**
+
+PatchBudget scans a repo against the live NIST vulnerability feed, keeps only the vulnerabilities your code actually reaches, and drafts the fix with its cost. A CVE match alone is a candidate. The AST scan proves whether the vulnerable code is called. If it is not called, the finding is filtered out as a false positive, and the fix draft says so. On the sample repo it turns **17 candidates into 16 confirmed and 1 filtered** (a CRITICAL PyYAML CVE in a package that is imported but never called), at an estimated fix cost of **$0.000322**. Its 20-case eval set scores **100% (20/20)** with a **4/4 false-positive filter rate**, backed by **22 passing tests**.
+
+| | |
+|---|---|
+| ▶️ **Run it** | `make install && make demo` (live NVD, no key, no server), or `make serve` for the dashboard |
+| 💻 **Code** | this repo: `src/patchbudget/` (NVD, OSV, AST scan, cost, API) and `frontend/` (dashboard) |
+| 📏 **Proof** | [docs/BENCHMARK.md](docs/BENCHMARK.md) and [docs/VERIFICATION.md](docs/VERIFICATION.md) |
+
+![PatchBudget dashboard: scan of the sample Python repo, 17 candidates, 16 confirmed reachable, 1 filtered, fix cost $0.000322](docs/screenshots/dashboard.png)
+
+*Screenshot: one live scan of `data/samples/sample-python-repo` on 2026-12-20.*
+
+---
+
+## The problem
+
+Dependency scanners match package versions to CVE lists, so they report every vulnerable package, used or not. Teams drown in alerts and start ignoring them. The useful question is narrower: is the vulnerable package actually called from our code? PatchBudget answers that with an AST scan, then drafts the version bump and prices the fix.
+
+| At a glance | |
+|---|---|
+| Inputs | `requirements.txt`, `pyproject.toml`, `package.json`, a local path or an `owner/repo` |
+| Live data | OSV version ranges (primary), NVD severity, CVSS and CWE |
+| Verdicts | `CONFIRMED_REACHABLE` or `FALSE_POSITIVE_FILTERED`, with the first patched version |
+| Who decides | the reachability scan; nothing is applied and no pull request is opened without a token and an explicit flag |
 
 ## 30-second quickstart
 
@@ -37,6 +62,27 @@ make serve
 Then open http://127.0.0.1:8000, enter a local path or an owner/repo, and press Scan.
 
 ## How it works, in plain words
+
+```mermaid
+flowchart LR
+    A[Repo manifests] --> B[OSV query<br/>osv.py]
+    B --> C[NVD detail<br/>nvd.py]
+    C --> D{Reachability<br/>reachability.py}
+    D -- imported and called --> E[CONFIRMED_REACHABLE]
+    D -- not called --> F[FALSE_POSITIVE_FILTERED]
+    E --> G[Fix draft<br/>fixgen.py]
+    G --> H[Cost<br/>cost.py]
+```
+
+| Step | What happens | File |
+|---|---|---|
+| 1. Find candidates | which CVEs affect this exact package version? | `osv.py` |
+| 2. Enrich | severity, CVSS score, CWE and references from NVD | `nvd.py` |
+| 3. Prove reach | is the package imported, and is any of its code called? Only a reached call is confirmed | `reachability.py` |
+| 4. Draft the fix | bump to the first patched version, with a diff and a pull request body | `fixgen.py` |
+| 5. Price it | token counts times the dated price table | `cost.py` |
+
+The same flow as plain text:
 
 ```
 Repo manifests (requirements.txt, pyproject.toml, package.json)
